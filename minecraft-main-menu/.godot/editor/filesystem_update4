@@ -1,0 +1,14 @@
+res://assets/theme/ashlar_theme.tres
+res://assets/tiles/ashlar_world_tileset.tres
+res://scenes/world.tscn
+res://scenes/player.tscn
+res://scenes/player.gd
+res://scripts/ui_app.gd
+res://scenes/main.tscn
+res://scripts/pixel_backdrop.gd
+res://scenes/world.gd
+res://scripts/Grid.gd
+res://scripts/Inventory.gd
+res://scripts/Health.gd
+res://scripts/GameManager.gd
+res://scripts/SaveManager.gd

@@ -1,0 +1,42 @@
+[gd_scene format=3 uid="uid://bl43v6j0fqfsh"]
+
+[ext_resource type="Script" uid="uid://b0eer0eqo3dyv" path="res://scripts/ui_app.gd" id="1_ui"]
+[ext_resource type="Script" uid="uid://bmagweu5xsngb" path="res://scripts/pixel_backdrop.gd" id="2_backdrop"]
+[ext_resource type="PackedScene" uid="uid://ys6nc01kc17b" path="res://scenes/world.tscn" id="3_sugp2"]
+
+[node name="AshlarUI" type="Control" unique_id=598011222]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ui")
+
+[node name="UILayer" type="CanvasLayer" parent="." unique_id=1628869261]
+
+[node name="ScreenLayer" type="Control" parent="UILayer" unique_id=1028209908]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+
+[node name="GameWorld" type="Node2D" parent="." unique_id=1765401239]
+
+[node name="World" parent="GameWorld" unique_id=178789528 instance=ExtResource("3_sugp2")]
+
+[node name="BackgroundLayer" type="CanvasLayer" parent="." unique_id=668911340]
+layer = -1
+
+[node name="PixelBackdrop" type="Control" parent="BackgroundLayer" unique_id=74623402]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_backdrop")
