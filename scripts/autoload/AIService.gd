@@ -19,7 +19,7 @@ Reply with ONLY a JSON object: {"say": "<your reply>", "select": "<name of an it
 
 const MAX_PER_MINUTE := 15
 const MIN_INTERVAL := 1.2
-const REQUEST_TIMEOUT := 15.0
+const REQUEST_TIMEOUT := 90.0
 
 var history: Array = []            # [{"role","content"}], trimmed
 var cache := {}
@@ -30,6 +30,7 @@ var _last_time := 0.0
 var _http: HTTPRequest
 var _health: HTTPRequest
 var proxy_alive := false
+var local_proxy := false
 var _stt_http: HTTPRequest
 var _local_model: Object = null
 var _local_chat: Object = null
@@ -37,6 +38,9 @@ var _local_ready := false
 var _pending_key := ""
 var _rec_effect: AudioEffectRecord = null
 var _mic: AudioStreamPlayer = null
+var _model_pid := -1
+var _proxy_pid := -1
+var _local_start_attempted := false
 
 
 func _ready() -> void:
@@ -51,13 +55,59 @@ func _ready() -> void:
 	_health = HTTPRequest.new()
 	_health.timeout = 2.0
 	add_child(_health)
-	_health.request_completed.connect(func(result, code, _h, _b): proxy_alive = result == HTTPRequest.RESULT_SUCCESS and code == 200)
+	_health.request_completed.connect(_on_health_done)
 	var t := Timer.new()
-	t.wait_time = 20.0
+	t.wait_time = 3.0
 	t.autostart = true
 	t.timeout.connect(check_proxy)
 	add_child(t)
 	check_proxy()
+
+
+func _on_health_done(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	proxy_alive = result == HTTPRequest.RESULT_SUCCESS and code == 200
+	local_proxy = false
+	if proxy_alive:
+		var info = JSON.parse_string(body.get_string_from_utf8())
+		if info is Dictionary and info.has("ready"):
+			proxy_alive = bool(info["ready"])
+		local_proxy = info is Dictionary and bool(info.get("local", false))
+	elif not _local_start_attempted:
+		_start_local_services()
+
+
+func _start_local_services() -> void:
+	if DisplayServer.get_name() == "headless" or OS.get_name() != "Windows":
+		return
+	if int(Save.get_s("ai_backend")) not in [0, 1, 2]:
+		return
+	if str(Save.get_s("proxy_url")).rstrip("/") != "http://127.0.0.1:8787":
+		return
+	var base := ProjectSettings.globalize_path("res://backend") if OS.has_feature("editor") else OS.get_executable_path().get_base_dir().path_join("backend")
+	var server := base.path_join("models/llama-cpu/llama-server.exe")
+	var model := base.path_join("models/qwen2.5-1.5b-instruct-q4_k_m.gguf")
+	var python := base.path_join(".venv/Scripts/python.exe")
+	var proxy := base.path_join("proxy.py")
+	if not FileAccess.file_exists(server) or not FileAccess.file_exists(model) or not FileAccess.file_exists(python) or not FileAccess.file_exists(proxy):
+		_local_start_attempted = true
+		return
+	_local_start_attempted = true
+	_model_pid = OS.create_process(server, PackedStringArray(["-m", model, "--host", "127.0.0.1", "--port", "8089", "--alias", "qwen-local", "-c", "2048", "-ngl", "0"]))
+	if _model_pid <= 0:
+		push_warning("Could not start the local model server.")
+		return
+	_proxy_pid = OS.create_process(python, PackedStringArray([proxy, "--local-model-url", "http://127.0.0.1:8089/v1"]))
+	if _proxy_pid <= 0:
+		OS.kill(_model_pid)
+		_model_pid = -1
+		push_warning("Could not start the local AI proxy.")
+
+
+func _exit_tree() -> void:
+	if _proxy_pid > 0 and OS.is_process_running(_proxy_pid):
+		OS.kill(_proxy_pid)
+	if _model_pid > 0 and OS.is_process_running(_model_pid):
+		OS.kill(_model_pid)
 
 
 func check_proxy() -> void:
@@ -71,7 +121,7 @@ func check_proxy() -> void:
 func backend_name() -> String:
 	match _resolve_backend():
 		1: return "Local model"
-		2: return "HTTP proxy"
+		2: return "Local Qwen" if local_proxy else "HTTP proxy"
 	return "Offline mode"
 
 
@@ -120,18 +170,15 @@ func speak(text: String) -> void:
 # ---- backend selection ---------------------------------------------------------------
 func _resolve_backend() -> int:
 	var pref := int(Save.get_s("ai_backend"))
-	var local_ok := ClassDB.class_exists("NobodyWhoChat") and FileAccess.file_exists(str(Save.get_s("model_path")))
 	var now := Time.get_ticks_msec() / 1000.0
 	var proxy_ok := str(Save.get_s("proxy_url")) != "" and now > proxy_down_until and (pref == 2 or proxy_alive)
 	match pref:
 		1:
-			return 1 if local_ok else 3
+			return 2 if proxy_ok and local_proxy else 3
 		2:
 			return 2 if proxy_ok else 3
 		3:
 			return 3
-	if local_ok:
-		return 1
 	if proxy_ok:
 		return 2
 	return 3

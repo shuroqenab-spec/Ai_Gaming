@@ -82,15 +82,17 @@ From the project folder, run the following once if the models are not already in
 powershell -NoProfile -ExecutionPolicy Bypass -File .\backend\setup_local.ps1
 ```
 
-Before playing, start the local services and leave the window open.
+Install Python 3 with the `python` command available before running setup. Once setup finishes, open the project in Godot and press F5. With Backend set to Auto or HTTP proxy and Proxy URL set to `http://127.0.0.1:8787`, the game starts the local services automatically and stops the processes it started when it exits. The first response can take time while the model loads.
+
+For manual operation, start the services in a terminal instead.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\backend\start_local.ps1
 ```
 
-In Godot, open Settings and enable both spoken replies and hold-V voice input. Set Backend to HTTP proxy and Proxy URL to `http://127.0.0.1:8787` to use the local proxy. The label refers to the HTTP connection. With this launcher, both chat and transcription run locally. Press T to type, or hold V while speaking English and release it to send. Windows microphone access for desktop apps must be enabled. Restart Godot after changing project audio settings.
+In Godot, open Settings and enable spoken replies and hold-V voice input. Press T to type, or hold V while speaking English and release it to send. Windows microphone access for desktop apps must be enabled. Restart Godot after changing project audio settings.
 
-The launcher starts a local model server and the Python proxy. Close it with Ctrl+C to stop both. If port 8787 is already in use, stop the older proxy first. Alternatively use `-ProxyPort 8788` and set the same port in Godot. Models and the Python environment are excluded from Git.
+The manual launcher starts a local model server and the Python proxy. Close it with Ctrl+C to stop both. If port 8787 is already in use, stop the older proxy first. Alternatively use `-ProxyPort 8788` and set the same port in Godot. Models and the Python environment are excluded from Git. For Windows exports, place the external `backend` folder beside the game executable and run setup there on the target machine. Python virtual environments are machine-specific.
 
 ## Tests
 ```bash

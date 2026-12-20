@@ -34,7 +34,7 @@ func _ready() -> void:
 	v.add_child(HSeparator.new())
 	v.add_child(UITheme.label("AI Guide", 18, Constants.C_ACCENT))
 	var ob := OptionButton.new()
-	for t in ["Auto (local > proxy > offline)", "Local model (NobodyWho)", "HTTP proxy (local or cloud)", "Offline persona"]:
+	for t in ["Auto (local service > offline)", "Local Qwen (llama.cpp)", "HTTP proxy (local or cloud)", "Offline persona"]:
 		ob.add_item(t)
 	ob.selected = int(Save.get_s("ai_backend"))
 	ob.item_selected.connect(func(i): Save.set_s("ai_backend", i))
@@ -43,10 +43,6 @@ func _ready() -> void:
 	proxy.text = str(Save.get_s("proxy_url"))
 	proxy.text_changed.connect(func(t): Save.set_s("proxy_url", t.strip_edges()))
 	_row(v, "Proxy URL", proxy)
-	var mp := LineEdit.new()
-	mp.text = str(Save.get_s("model_path"))
-	mp.text_changed.connect(func(t): Save.set_s("model_path", t.strip_edges()))
-	_row(v, "GGUF model path", mp)
 	var tts := CheckBox.new()
 	tts.text = "Speak Golem's replies (text-to-speech)"
 	tts.button_pressed = bool(Save.get_s("tts"))

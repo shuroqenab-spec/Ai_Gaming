@@ -18,7 +18,7 @@ Environment:
 
 Run:  python3 backend/proxy.py        (standard library only, no pip install needed)
 """
-import json, os, time, uuid, urllib.request, urllib.error
+import argparse, json, os, time, urllib.request, urllib.error
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -27,6 +27,7 @@ MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-haiku-5-5")
 RATE = int(os.environ.get("RATE_PER_MIN", "30"))
 MAX_TOKENS_CAP = 200          # cost control: clamp whatever the client asks for
 hits = defaultdict(deque)
+LOCAL_MODEL_URL = ""
 
 
 def limited(ip):
@@ -56,7 +57,17 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        self._send(200, {"ok": True, "model": MODEL}) if self.path == "/health" else self._send(404, {"error": "not found"})
+        if self.path != "/health":
+            return self._send(404, {"error": "not found"})
+        ready = True
+        if LOCAL_MODEL_URL:
+            try:
+                with urllib.request.urlopen(LOCAL_MODEL_URL.removesuffix("/v1") + "/health", timeout=1) as r:
+                    ready = json.loads(r.read()).get("status") == "ok"
+            except (OSError, ValueError):
+                ready = False
+        self._send(200, {"ok": True, "ready": ready, "model": "qwen-local" if LOCAL_MODEL_URL else MODEL,
+                         "local": bool(LOCAL_MODEL_URL)})
 
     def do_POST(self):
         if limited(self.client_address[0]):
@@ -86,11 +97,13 @@ class Handler(BaseHTTPRequestHandler):
         out = post_json(base.rstrip("/") + "/chat/completions",
                         {"Authorization": "Bearer " + key, "Content-Type": "application/json"},
                         {"model": model, "messages": msgs,
-                         "max_tokens": min(int(req.get("max_tokens", 160)), MAX_TOKENS_CAP)})
+                         "max_tokens": min(int(req.get("max_tokens", 160)), MAX_TOKENS_CAP)}, timeout=85 if LOCAL_MODEL_URL else 20)
         text = (out.get("choices") or [{}])[0].get("message", {}).get("content") or ""
         self._send(200, {"text": text})
 
     def _chat(self, req):
+        if LOCAL_MODEL_URL:
+            return self._chat_openai_compat(req, "local", LOCAL_MODEL_URL, "qwen-local")
         gem = os.environ.get("GEMINI_API_KEY")
         if gem:
             return self._chat_openai_compat(req, gem, "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -121,5 +134,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--local-model-url", default="")
+    parser.add_argument("--port", type=int, default=PORT)
+    args = parser.parse_args()
+    LOCAL_MODEL_URL = args.local_model_url.rstrip("/")
+    PORT = args.port
     print(f"Blockforge proxy on http://127.0.0.1:{PORT}  model={MODEL}  chat={'on' if (os.environ.get('ANTHROPIC_API_KEY') or os.environ.get('GEMINI_API_KEY') or os.environ.get('LLM_API_KEY')) else 'NO KEY'}")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
