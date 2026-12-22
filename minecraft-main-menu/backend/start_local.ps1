@@ -42,7 +42,7 @@ try {
     $env:LLM_MODEL = 'qwen-local'
     $env:PORT = "$ProxyPort"
     Write-Host "Local Golem is ready. Keep this window open while playing."
-    & $python (Join-Path $base 'proxy.py') --local-model-url "http://127.0.0.1:$ModelPort/v1" --port $ProxyPort
+    & $python (Join-Path $base 'proxy.py')
 } finally {
     if ($null -ne $modelProcess -and -not $modelProcess.HasExited) {
         Stop-Process -Id $modelProcess.Id
