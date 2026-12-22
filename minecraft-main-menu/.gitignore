@@ -1,6 +1,11 @@
+# Godot 4
 .godot/
-backend/.venv/
-backend/models/
-backend/__pycache__/
+.import/
+*.translation
+export_presets.cfg
 *.gguf
+models/
 .env
+__pycache__/
+.venv/
+build/
