@@ -69,6 +69,8 @@ var ambience_player: AudioStreamPlayer
 var click_player: AudioStreamPlayer
 var pending_message_label: Label
 var chat_log: VBoxContainer
+var ai_bridge: Node
+var ai_input: LineEdit
 var main_menu_compact := false
 var lobby_compact := false
 var settings_compact := false
@@ -81,6 +83,8 @@ func _ready() -> void:
 
 	_load_settings()
 	_build_audio_feedback()
+	ai_bridge = preload("res://scripts/ai/Role4Bridge.gd").new()
+	add_child(ai_bridge)
 
 	world.get_node("Inventory").inventory_changed.connect(
 		_on_inventory_changed
@@ -114,7 +118,7 @@ func _input(event: InputEvent) -> void:
 		elif current_screen == "gameplay" and event.keycode >= KEY_1 and event.keycode <= KEY_9:
 			selected_hotbar_slot = event.keycode - KEY_1
 			_update_hotbar_selection()
-		elif current_screen == "gameplay" and event.keycode == KEY_E:
+		elif current_screen == "gameplay" and event.keycode in [KEY_E, KEY_T]:
 			_open_npc_chat("guide")
 			get_viewport().set_input_as_handled()
 
@@ -717,7 +721,7 @@ func _open_npc_chat(npc_id: String) -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	screen_layer.add_child(shade)
-	var body := _center_panel("GUIDE  /  FIELD NOTES", "LOCAL BLOCKWORLD GUIDE", 560)
+	var body := _center_panel("GUIDE  /  GOLEM AI", "LOCAL BLOCKWORLD GUIDE", 640)
 	var transcript_panel := PanelContainer.new()
 	transcript_panel.custom_minimum_size.y = 208
 	transcript_panel.add_theme_stylebox_override("panel", _style_box(Color("#242018"), C_BORDER, 1, 2))
@@ -726,15 +730,22 @@ func _open_npc_chat(npc_id: String) -> void:
 	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
 		transcript_margin.add_theme_constant_override(side, 12)
 	transcript_panel.add_child(transcript_margin)
+	var transcript_scroll := ScrollContainer.new()
+	transcript_scroll.custom_minimum_size.y = 170
+	transcript_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	transcript_margin.add_child(transcript_scroll)
 	chat_log = VBoxContainer.new()
+	chat_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chat_log.add_theme_constant_override("separation", 8)
-	transcript_margin.add_child(chat_log)
-	_add_chat_line("GUIDE", "The ridge is sturdy. Oak holds well near the stream.", C_ACCENT_TEXT)
-	_add_chat_line("GUIDE", "What would you like to build today?", C_SECONDARY_TEXT)
+	transcript_scroll.add_child(chat_log)
+	_add_chat_line("GUIDE", "I am Golem. Ask about your blocks, health or how to build.", C_ACCENT_TEXT)
+	ai_bridge.add_controls(body)
 	var send_row := HBoxContainer.new()
 	send_row.add_theme_constant_override("separation", 8)
 	body.add_child(send_row)
 	var input := _line_edit("", "Ask the guide…")
+	ai_input = input
+	input.max_length = 200
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	send_row.add_child(input)
 	input.text_submitted.connect(func(text: String): _send_npc_message(input, text))
@@ -749,6 +760,9 @@ func _add_chat_line(speaker: String, text: String, color: Color) -> Label:
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_font_size_override("font_size", 14)
 	chat_log.add_child(label)
+	var scroll := chat_log.get_parent() as ScrollContainer
+	if scroll:
+		scroll.get_v_scroll_bar().set_deferred("value", scroll.get_v_scroll_bar().max_value)
 	return label
 
 func _send_npc_message(input: LineEdit, text: String) -> void:
@@ -756,13 +770,17 @@ func _send_npc_message(input: LineEdit, text: String) -> void:
 	if message.is_empty():
 		input.grab_focus()
 		return
+	if AIService.busy:
+		return
 	_add_chat_line("YOU", message, C_TEXT)
-	npc_message_requested.emit(current_npc_id, message)
-	ui_event.emit("npc_message_requested", {"npc_id": current_npc_id, "message": message})
 	pending_message_label = _add_chat_line("GUIDE", "Listening…", C_TERTIARY)
 	input.clear()
+	npc_message_requested.emit(current_npc_id, message)
+	ui_event.emit("npc_message_requested", {"npc_id": current_npc_id, "message": message})
 
 func _close_npc_chat() -> void:
+	ai_bridge.stop_voice()
+	ai_input = null
 	chat_log = null
 	pending_message_label = null
 	_show_gameplay()

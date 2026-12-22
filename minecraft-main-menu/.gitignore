@@ -1,0 +1,6 @@
+.godot/
+backend/.venv/
+backend/models/
+backend/__pycache__/
+*.gguf
+.env
